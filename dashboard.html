@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StaySync | Hotel Management</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        /* --- StaySync Vibrant Theme --- */
+        :root {
+            --primary-grad: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --glass-bg: rgba(255, 255, 255, 0.2);
+            --glass-border: rgba(255, 255, 255, 0.3);
+            --text-dark: #2d3748;
+        }
+
+        body {
+            background: var(--primary-grad);
+            font-family: 'Poppins', sans-serif;
+            min-height: 100vh;
+            color: #fff;
+            overflow-x: hidden;
+        }
+
+        .modal-content {
+            color: #333 !important; 
+        }
+        .modal-header .btn-close {
+            filter: invert(1); 
+        }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-in { animation: fadeIn 0.6s ease-out forwards; }
+
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
+        }
+
+        .card-widget {
+            background: rgba(255, 255, 255, 0.9);
+            color: var(--text-dark);
+            border: none;
+            border-radius: 15px;
+            transition: transform 0.3s;
+        }
+        .card-widget:hover { transform: translateY(-5px); }
+
+        .sidebar {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 15px;
+            padding: 20px;
+            min-height: 85vh;
+        }
+        
+        .nav-link {
+            color: rgba(255,255,255,0.8);
+            margin-bottom: 8px;
+            border-radius: 10px;
+            font-weight: 500;
+        }
+        .nav-link:hover, .nav-link.active {
+            background: white;
+            color: #764ba2;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+
+        .table-custom {
+            background: white;
+            border-radius: 15px;
+            overflow: hidden;
+            color: #333;
+        }
+
+        .login-toggle { cursor: pointer; opacity: 0.6; transition: 0.3s; border-bottom: 2px solid transparent; }
+        .login-toggle.active { opacity: 1; border-bottom: 2px solid white; font-weight: bold; }
+    </style>
+</head>
+<body class="p-3">
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            <div class="position-fixed top-0 end-0 p-3" style="z-index: 1050">
+                {% for category, message in messages %}
+                <div class="alert alert-{{ category }} alert-dismissible fade show shadow" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+    {% endwith %}
+
+    {% if view == 'login' %}
+    <div class="container d-flex justify-content-center align-items-center" style="height: 90vh;">
+        <div class="glass-panel p-5 text-center animate-in" style="width: 450px;">
+            <h1 class="mb-4 fw-bold"><i class="fa-solid fa-hotel"></i> StaySync</h1>
+            
+            <div class="d-flex justify-content-center mb-4 gap-4">
+                <span class="login-toggle active" id="btn-staff" onclick="toggleLogin('staff')">Staff Login</span>
+                <span class="login-toggle" id="btn-guest" onclick="toggleLogin('guest')">Guest Login</span>
+            </div>
+
+            <form action="/login" method="POST" id="login-form">
+                <input type="hidden" name="role_type" id="role_type" value="admin">
+                
+                <div id="admin-fields">
+                    <div class="mb-3">
+                        <input type="password" name="admin_password" class="form-control form-control-lg" placeholder="Admin Password (admin123)" id="admin-pwd">
+                    </div>
+                </div>
+
+                <div id="guest-fields" style="display:none;">
+                    <div class="mb-3">
+                        <input type="text" name="booking_id" class="form-control form-control-lg" placeholder="Booking ID">
+                    </div>
+                    <div class="mb-3">
+                        <input type="password" name="guest_password" class="form-control form-control-lg" placeholder="Guest Password">
+                        <small class="text-white-50">Check your email for credentials</small>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-light w-100 fw-bold py-2 mt-2" style="color: #764ba2">Enter Portal</button>
+            </form>
+        </div>
+    </div>
+
+    {% elif view == 'admin' %}
+    <div class="container-fluid glass-panel p-4 animate-in">
+        <div class="row">
+            <div class="col-md-2">
+                <div class="sidebar">
+                    <h3 class="text-center mb-5"><i class="fa-solid fa-hotel"></i> Admin</h3>
+                    <nav class="nav flex-column">
+                        <a href="?tab=overview" class="nav-link {% if tab == 'overview' %}active{% endif %}">
+                            <i class="fa-solid fa-chart-pie me-2"></i> Overview
+                        </a>
+                        <a href="?tab=guests" class="nav-link {% if tab == 'guests' %}active{% endif %}">
+                            <i class="fa-solid fa-users me-2"></i> Guest List
+                        </a>
+                        <a href="?tab=queries" class="nav-link {% if tab == 'queries' %}active{% endif %}">
+                            <i class="fa-solid fa-bell me-2"></i> Queries 
+                            {% if stats.issues > 0 %}<span class="badge bg-danger ms-2">{{ stats.issues }}</span>{% endif %}
+                        </a>
+                        <a href="/logout" class="nav-link text-warning mt-5">
+                            <i class="fa-solid fa-sign-out-alt me-2"></i> Logout
+                        </a>
+                    </nav>
+                </div>
+            </div>
+
+            <div class="col-md-10">
+                
+                {% if tab == 'overview' %}
+                <h2 class="mb-4">Dashboard Overview</h2>
+                <div class="row g-4 mb-4">
+                    <div class="col-md-3">
+                        <div class="card-widget p-4">
+                            <h2 class="fw-bold text-primary">{{ stats.guests }}</h2>
+                            <p class="text-muted mb-0">Active Guests</p>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card-widget p-4">
+                            <h2 class="fw-bold text-success">₹{{ stats.revenue }}</h2>
+                            <p class="text-muted mb-0">Total Revenue</p>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card-widget p-4">
+                            <h2 class="fw-bold text-danger">{{ stats.issues }}</h2>
+                            <p class="text-muted mb-0">Pending Issues</p>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card-widget p-4">
+                            <h2 class="fw-bold text-info">Pune</h2>
+                            <p class="text-muted mb-0">Location</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card-widget p-4">
+                    <h5><i class="fa-solid fa-history me-2"></i> Recent Activity</h5>
+                    <table class="table table-hover mt-3">
+                        {% if recent %}
+                            {% for act in recent %}
+                            <tr>
+                                <td><span class="badge bg-secondary">{{ act.timestamp.strftime('%H:%M') }}</span></td>
+                                <td>Guest <b>{{ act.guest.name }}</b> reported: "{{ act.details }}"</td>
+                                <td>
+                                    {% if act.is_resolved %}<span class="badge bg-success">Resolved</span>
+                                    {% else %}<span class="badge bg-warning text-dark">Pending</span>{% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        {% else %}
+                            <p class="text-muted">No recent activity logged.</p>
+                        {% endif %}
+                    </table>
+                </div>
+                {% endif %}
+
+                {% if tab == 'guests' %}
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h2>Guest Management</h2>
+                    <button class="btn btn-light fw-bold" data-bs-toggle="modal" data-bs-target="#addGuestModal">
+                        <i class="fa-solid fa-plus me-2"></i> Check-In Guest
+                    </button>
+                </div>
+
+                <div class="table-responsive table-custom p-3">
+                    <table class="table table-hover align-middle">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>Booking ID</th>
+                                <th>Guest</th>
+                                <th>Room</th>
+                                <th>Bill</th>
+                                <th>Services</th>
+                                <th>Send Docs</th>
+                                <th>Remove</th> </tr>
+                        </thead>
+                        <tbody>
+                            {% for guest in guests %}
+                            <tr>
+                                <td><span class="badge bg-light text-dark border">{{ guest.booking_id }}</span></td>
+                                <td>
+                                    <div class="fw-bold">{{ guest.name }}</div>
+                                    <small class="text-muted">{{ guest.email }}</small>
+                                </td>
+                                <td>{{ guest.room_no }}</td>
+                                <td>
+                                    {% set total = namespace(value=0) %}
+                                    {% for item in guest.items %}
+                                        {% set total.value = total.value + item.price %}
+                                    {% endfor %}
+                                    <span class="fw-bold text-success">₹{{ total.value }}</span>
+                                </td>
+                                <td>
+                                    <button class="btn btn-sm btn-outline-primary" onclick="openServiceModal('{{guest.id}}', '{{guest.name}}')">
+                                        + Add Charge
+                                    </button>
+                                </td>
+                                <td>
+                                    <a href="/trigger_pdf/invoice/{{guest.id}}" class="btn btn-sm btn-outline-dark" title="Send Invoice">
+                                        <i class="fa-solid fa-file-invoice"></i> Inv.
+                                    </a>
+                                    <a href="/trigger_pdf/guide/{{guest.id}}" class="btn btn-sm btn-outline-info" title="Send Travel Guide">
+                                        <i class="fa-solid fa-map"></i> Guide
+                                    </a>
+                                </td>
+                                <td>
+                                    <a href="/delete_guest/{{guest.id}}" class="btn btn-sm btn-danger" onclick="return confirm('Delete this guest? This cannot be undone.');">
+                                        <i class="fa-solid fa-trash"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% endif %}
+
+                {% if tab == 'queries' %}
+                <h2 class="mb-3">Helpdesk</h2>
+                <div class="row">
+                    {% if queries %}
+                        {% for q in queries %}
+                        <div class="col-12 mb-3">
+                            <div class="card-widget p-3 border-start border-5 {{ 'border-success' if q.is_resolved else 'border-danger' }}">
+                                <div class="d-flex justify-content-between">
+                                    <div>
+                                        <h5>{{ q.guest.name }} <small class="text-muted">(Room {{ q.guest.room_no }})</small></h5>
+                                        <p class="mb-1">{{ q.details }}</p>
+                                        <small class="text-muted">{{ q.timestamp.strftime('%Y-%m-%d %H:%M') }}</small>
+                                    </div>
+                                    <div>
+                                        {% if not q.is_resolved %}
+                                        <a href="/resolve_query/{{ q.id }}" class="btn btn-dark btn-sm">Mark Resolved</a>
+                                        {% else %}
+                                        <span class="badge bg-success"><i class="fa-solid fa-check"></i> Resolved</span>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <div class="text-center p-5">
+                            <i class="fa-solid fa-clipboard-check fa-4x opacity-50"></i>
+                            <h4 class="mt-3">All Clear! No pending issues.</h4>
+                        </div>
+                    {% endif %}
+                </div>
+                {% endif %}
+
+            </div>
+        </div>
+    </div>
+
+    {% elif view == 'guest' %}
+    <div class="container animate-in">
+        <div class="glass-panel p-4 mb-4 d-flex justify-content-between align-items-center">
+            <div>
+                <h2>Welcome, {{ guest.name }}</h2>
+                <p class="mb-0">Room: <b>{{ guest.room_no }}</b> | Booking ID: <b>{{ guest.booking_id }}</b></p>
+            </div>
+            <a href="/logout" class="btn btn-outline-light">Logout</a>
+        </div>
+
+        <div class="row">
+            <div class="col-md-3 mb-3">
+                <div class="glass-panel p-3">
+                    <div class="nav flex-column nav-pills">
+                        <a href="?tab=my_stay" class="nav-link {% if tab == 'my_stay' %}active{% endif %} text-white">My Stay</a>
+                        <a href="?tab=bill" class="nav-link {% if tab == 'bill' %}active{% endif %} text-white">My Bill</a>
+                        <a href="?tab=support" class="nav-link {% if tab == 'support' %}active{% endif %} text-white">Support / Issues</a>
+                        <a href="?tab=guide" class="nav-link {% if tab == 'guide' %}active{% endif %} text-white">Travel Guide</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-9">
+                <div class="card-widget p-4" style="min-height: 400px;">
+                    
+                    {% if tab == 'my_stay' %}
+                        <h3><i class="fa-solid fa-bed me-2 text-primary"></i> Stay Information</h3>
+                        <hr>
+                        <div class="row mt-4">
+                            <div class="col-md-6">
+                                <p><strong>Check-in:</strong> {{ guest.entry_date }}</p>
+                                <p><strong>Check-out:</strong> {{ guest.exit_date }}</p>
+                                <p><strong>Special Requests:</strong> {{ guest.requests }}</p>
+                            </div>
+                            <div class="col-md-6 text-center">
+                                <i class="fa-solid fa-hotel fa-5x text-muted opacity-25"></i>
+                            </div>
+                        </div>
+                    {% endif %}
+
+                    {% if tab == 'bill' %}
+                        <div class="d-flex justify-content-between">
+                            <h3><i class="fa-solid fa-receipt me-2 text-success"></i> Transaction History</h3>
+                            <a href="/trigger_pdf/invoice/{{guest.id}}" class="btn btn-sm btn-success">Email Me Invoice</a>
+                        </div>
+                        <hr>
+                        <table class="table table-striped">
+                            <thead><tr><th>Service</th><th>Price</th><th>Time</th></tr></thead>
+                            <tbody>
+                                {% for item in guest.items %}
+                                <tr>
+                                    <td>{{ item.name }}</td>
+                                    <td>₹{{ item.price }}</td>
+                                    <td>{{ item.timestamp.strftime('%Y-%m-%d') }}</td>
+                                </tr>
+                                {% endfor %}
+                                <tr class="table-dark">
+                                    <td><strong>Total Due</strong></td>
+                                    <td colspan="2"><strong>₹{{ total }}</strong></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    {% endif %}
+
+                    {% if tab == 'support' %}
+                        <h3><i class="fa-solid fa-headset me-2 text-danger"></i> Helpdesk</h3>
+                        <p class="text-muted">Report an issue, and our staff will be notified instantly.</p>
+                        
+                        <form action="/submit_query" method="POST" class="mb-4">
+                            <div class="input-group">
+                                <input type="text" name="details" class="form-control" placeholder="Describe issue (e.g., AC not working)..." required>
+                                <button class="btn btn-danger">Submit Issue</button>
+                            </div>
+                        </form>
+
+                        <h5>Your History</h5>
+                        <ul class="list-group">
+                            {% for q in guest.queries %}
+                            <li class="list-group-item d-flex justify-content-between align-items-center">
+                                {{ q.details }}
+                                {% if q.is_resolved %}
+                                    <span class="badge bg-success">Resolved</span>
+                                {% else %}
+                                    <span class="badge bg-secondary">Processing</span>
+                                {% endif %}
+                            </li>
+                            {% endfor %}
+                        </ul>
+                    {% endif %}
+
+                    {% if tab == 'guide' %}
+                        <h3><i class="fa-solid fa-map-marked-alt me-2 text-info"></i> Pune Travel Guide</h3>
+                        <p>Get a curated PDF guide of Pune's best attractions sent to your inbox.</p>
+                        <div class="text-center mt-5">
+                            <a href="/trigger_pdf/guide/{{guest.id}}" class="btn btn-info btn-lg text-white">
+                                <i class="fa-solid fa-paper-plane me-2"></i> Send Guide to My Email
+                            </a>
+                        </div>
+                    {% endif %}
+
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="modal fade" id="addGuestModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <form action="/add_guest" method="POST">
+                    <div class="modal-header">
+                        <h5 class="modal-title">Check-In New Guest</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Full Name</label>
+                                <input type="text" name="name" class="form-control" placeholder="John Doe" required>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Email</label>
+                                <input type="email" name="email" class="form-control" placeholder="guest@example.com" required>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Phone</label>
+                                <input type="text" name="phone" class="form-control" placeholder="9876543210" required>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Room No</label>
+                                <input type="text" name="room_no" class="form-control" placeholder="101" required>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Check In</label>
+                                <input type="date" name="entry_date" class="form-control" required>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Check Out</label>
+                                <input type="date" name="exit_date" class="form-control" required>
+                            </div>
+                            <div class="col-md-12">
+                                <label class="form-label">Special Requests</label>
+                                <textarea name="requests" class="form-control" placeholder="e.g. Extra bed, Sea view"></textarea>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="submit" class="btn btn-primary">Check In & Send Credentials</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="serviceModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form action="/add_service" method="POST">
+                    <div class="modal-header">
+                        <h5 class="modal-title">Add Service: <span id="svcGuestName"></span></h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <input type="hidden" name="guest_id" id="svcGuestId">
+                        <div class="mb-3">
+                            <label class="form-label">Service Name</label>
+                            <input type="text" name="service_name" class="form-control" placeholder="e.g. Spa, Food" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Price (INR)</label>
+                            <input type="number" name="price" class="form-control" placeholder="500" required>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="submit" class="btn btn-primary">Add Charge</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Login Toggle Logic
+        function toggleLogin(type) {
+            document.getElementById('role_type').value = type;
+            if(type === 'staff') {
+                document.getElementById('admin-fields').style.display = 'block';
+                document.getElementById('guest-fields').style.display = 'none';
+                document.getElementById('btn-staff').classList.add('active');
+                document.getElementById('btn-guest').classList.remove('active');
+            } else {
+                document.getElementById('admin-fields').style.display = 'none';
+                document.getElementById('guest-fields').style.display = 'block';
+                document.getElementById('btn-staff').classList.remove('active');
+                document.getElementById('btn-guest').classList.add('active');
+            }
+        }
+
+        // Dynamic Modal Handling
+        function openServiceModal(id, name) {
+            document.getElementById('svcGuestId').value = id;
+            document.getElementById('svcGuestName').innerText = name;
+            new bootstrap.Modal(document.getElementById('serviceModal')).show();
+        }
+    </script>
+</body>
+</html>
