@@ -1,4 +1,40 @@
 Flask
 Flask-SQLAlchemy
 Flask-Mail
+
 fpdf
+
+# --- Core Framework ---
+# The main web framework (assuming Flask for simplicity/flexibility, or replace with Django)
+Flask==3.0.0
+Werkzeug==3.0.1
+
+# --- Database & ORM ---
+# Required for "Storing and managing guest data" and "User logs"
+SQLAlchemy==2.0.23
+Flask-SQLAlchemy==3.1.1
+
+# --- Authentication & Security ---
+# Required for "User authentication and authorization" and "Secure staff login"
+Flask-Login==0.6.3
+Flask-Bcrypt==1.0.1  # For secure password hashing
+WTForms==3.1.1       # For handling login/service request forms securely
+
+# --- PDF Generation (Invoices) ---
+# Required for "Invoice generation" to create signed PDF files for guests
+reportlab==4.0.8
+# Alternative: pdfkit==1.0.0 (requires wkhtmltopdf installed on system)
+
+# --- Email Services ---
+# Required for "Email notifications" and sending itineraries/invoices
+Flask-Mail==0.9.1
+
+# --- Utilities ---
+# For managing environment variables (API keys, Database URLs)
+python-dotenv==1.0.0
+# For handling date/time logic for "Guest entry dates" and "Itineraries"
+python-dateutil==2.8.2
+
+# --- Deployment ---
+# Standard WSGI server for production deployment
+gunicorn==21.2.0
